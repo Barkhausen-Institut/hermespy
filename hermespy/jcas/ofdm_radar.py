@@ -7,7 +7,7 @@ from typing_extensions import override
 
 import numpy as np
 from scipy.constants import speed_of_light
-from scipy.fft import ifft, fft, ifftshift
+from scipy.fft import ifft, fft, fftfreq, fftshift
 
 from hermespy.beamforming import ReceiveBeamformer
 from hermespy.core import DeserializationProcess, Serializable, ReceiveState, Signal, TransmitState
@@ -132,8 +132,32 @@ class OFDMRadar(DuplexJCASOperator[OFDMWaveform], Serializable):
 
         return speed_of_light / (2 * bandwidth)
 
+    def _symbol_duration(self, bandwidth: float) -> float:
+        """Duration of a single OFDM symbol including its cyclic prefix.
+
+        Corresponds to the slow-time sampling interval of the doppler estimation.
+        Computed as the average duration of the frame's symbol words, excluding a potential pilot section.
+
+        Args:
+            bandwidth: Target bandwidth of the OFDM waveform in Hz.
+
+        Returns: Symbol duration in seconds.
+        """
+
+        num_samples = self.waveform.samples_per_frame(bandwidth, 1)
+        if self.waveform.pilot_section:
+            num_samples -= self.waveform.pilot_section.num_samples(bandwidth, 1)
+
+        return num_samples / (bandwidth * self.waveform.words_per_frame)
+
     def max_relative_doppler(self, bandwidth: float) -> float:
         """The maximum relative doppler shift detectable by the OFDM radar in Hz.
+
+        Defined by the symbol repetition rate as
+
+        .. math::
+
+           f_{\\mathrm{D,max}} = \\frac{1}{2 T_{\\mathrm{sym}}} \\quad \\text{.}
 
         Args:
             bandwidth: Target bandwidth of the OFDM waveform in Hz.
@@ -142,12 +166,16 @@ class OFDMRadar(DuplexJCASOperator[OFDMWaveform], Serializable):
             Maximum relative doppler shift in Hz.
         """
 
-        # The maximum velocity is the wavelength divided by four times the pulse repetition interval
-        max_doppler = 1 / (4 * self.frame_duration(bandwidth))
-        return max_doppler
+        return 1 / (2 * self._symbol_duration(bandwidth))
 
     def relative_doppler_resolution(self, bandwidth: float) -> float:
         """The relative doppler resolution achievable by the OFDM radar in Hz.
+
+        Defined by the observation duration of all :math:`M` symbols within a frame as
+
+        .. math::
+
+           \\Delta f_{\\mathrm{D}} = \\frac{1}{M T_{\\mathrm{sym}}} \\quad \\text{.}
 
         Args:
             bandwidth: Target bandwidth of the OFDM waveform in Hz.
@@ -156,9 +184,7 @@ class OFDMRadar(DuplexJCASOperator[OFDMWaveform], Serializable):
             Relative doppler resolution in Hz.
         """
 
-        # The doppler resolution is the inverse of twice the frame duration
-        resolution = 1 / (2 * self.frame_duration(bandwidth))
-        return resolution
+        return 1 / (self.waveform.words_per_frame * self._symbol_duration(bandwidth))
 
     @property
     def power(self) -> float:
@@ -200,7 +226,7 @@ class OFDMRadar(DuplexJCASOperator[OFDMWaveform], Serializable):
         )
 
         # Estimate range-power profile by equation (10)
-        power_profile = ifftshift(fft(ifft(normalized_symbols[0, ::], axis=1), axis=0), axes=0)
+        power_profile = fftshift(fft(ifft(normalized_symbols[0, ::], axis=1), axis=0), axes=0)
         return np.abs(power_profile)
 
     @override
@@ -219,9 +245,9 @@ class OFDMRadar(DuplexJCASOperator[OFDMWaveform], Serializable):
         range_bins = np.arange(self.waveform.num_subcarriers) * self.range_resolution(
             device.bandwidth
         )
-        doppler_bins = np.arange(self.waveform.words_per_frame) * self.relative_doppler_resolution(
-            device.bandwidth
-        ) - self.max_relative_doppler(device.bandwidth)
+        doppler_bins = 0.5 * fftshift(
+            fftfreq(self.waveform.words_per_frame, self._symbol_duration(device.bandwidth))
+        )
 
         # Filter range for the minimum range
         min_range_index = ceil(self.min_range / self.range_resolution(device.bandwidth))
