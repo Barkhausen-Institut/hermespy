@@ -94,8 +94,8 @@ class _VelocityPlot(VisualizableAttribute[PlotVisualization]):
         return PlotVisualization(figure, axes, lines)
 
     def _update_visualization(self, visualization: PlotVisualization, **kwargs) -> None:
-        range_profile = np.sum(self.__cube.data, axis=(0, 2), keepdims=False)
-        visualization.lines[0, 0][0].set_ydata(range_profile)
+        velocity_profile = np.sum(self.__cube.data, axis=(0, 2), keepdims=False)
+        visualization.lines[0, 0][0].set_ydata(velocity_profile)
 
 
 class _RangeVelocityPlot(VisualizableAttribute[QuadMeshVisualization]):
@@ -146,7 +146,7 @@ class _RangeVelocityPlot(VisualizableAttribute[QuadMeshVisualization]):
         range_velocity_profile = np.abs(np.sum(self.__cube.data, axis=0, keepdims=False))
         range_velocity_profile -= np.min(range_velocity_profile)
         range_velocity_profile /= np.max(range_velocity_profile)
-        visualization.mesh.update({"array": range_velocity_profile})
+        visualization.mesh.update({'array': range_velocity_profile})
 
 
 class _AnglePlot(VisualizableAttribute[QuadMeshVisualization]):
@@ -200,9 +200,9 @@ class RadarCube(Serializable):
     __carrier_frequency: float
 
     __range_plot: _RangePlot
+    __velocity_plot: _VelocityPlot
     __range_velocity_plot: _RangeVelocityPlot
     __angle_plot: _AnglePlot
-    __velocity_plot: _VelocityPlot
 
     def __init__(
         self,
@@ -386,9 +386,7 @@ class RadarCube(Serializable):
 
         Args:
 
-            title:
-                Plot title.
-
+            title: Plot title.
             scale:
                 Plot the power axis in linear or logarithmic scale.
                 If not specified, linear scaling is preferred.
