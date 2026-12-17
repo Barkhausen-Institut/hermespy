@@ -5,6 +5,7 @@ from unittest import TestCase
 import numpy as np
 from scipy.constants import speed_of_light
 
+from hermespy.radar.cube import CubeDimension
 from hermespy.simulation import SimulatedDevice
 from hermespy.jcas import OFDMRadar
 from hermespy.modem import ElementType, GridElement, GridResource, OFDMWaveform, SymbolSection
@@ -92,7 +93,7 @@ class TestOFDMRadar(TestCase):
                 signal *= np.exp(2j * np.pi * doppler_shift * np.arange(signal.shape[-1]) / sampling_rate)
 
                 reception = self.radar.receive(signal, self.device.state())
-                velocity_profile = np.sum(reception.cube.data, axis=(0, 2), keepdims=False)
+                velocity_profile = np.sum(reception.cube.data, axis=(CubeDimension.AZIMUTH, CubeDimension.ZENITH, CubeDimension.RANGE), keepdims=False)
                 estimated_velocity = reception.cube.velocity_bins[np.argmax(velocity_profile)]
 
                 self.assertAlmostEqual(expected_velocity, estimated_velocity, places=6)
@@ -103,8 +104,12 @@ class TestOFDMRadar(TestCase):
         transmission = self.radar.transmit(self.device.state())
         reception = self.radar.receive(transmission.signal, self.device.state())
 
-        self.assertEqual(0, np.argmax(np.sum(reception.cube.data, (0, 1), keepdims=False)))
-        velocity_profile = np.sum(reception.cube.data, axis=(0, 2), keepdims=False)
+        # Range profile should peak at zero range
+        range_profile = np.sum(reception.cube.data, axis=(CubeDimension.AZIMUTH, CubeDimension.ZENITH, CubeDimension.VELOCITY), keepdims=False)
+        self.assertEqual(0, np.argmax(range_profile))
+
+        # Velocity profile should peak at zero velocity
+        velocity_profile = np.sum(reception.cube.data, axis=(CubeDimension.AZIMUTH, CubeDimension.ZENITH, CubeDimension.RANGE), keepdims=False)
         self.assertAlmostEqual(0.0, reception.cube.velocity_bins[np.argmax(velocity_profile)])
 
     def test_receive_validation(self) -> None:

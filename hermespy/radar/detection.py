@@ -387,7 +387,7 @@ class ThresholdDetector(RadarDetector):
 
         # Filter the raw cube data for peaks
         if self.peak_detection:
-            footprint = generate_binary_structure(3, 1)
+            footprint = generate_binary_structure(4, 1)
             candidates = maximum_filter(cube_data, footprint=footprint) == cube_data
             detection_point_indices = np.argwhere(
                 np.logical_and(candidates, cube_data >= self.min_power)
@@ -400,9 +400,10 @@ class ThresholdDetector(RadarDetector):
         # Transform the detections to a point cloud
         cloud = RadarPointCloud(cube.range_bins.max())
         for point_indices in detection_point_indices:
-            azimuth, zenith = cube.angle_bins[point_indices[0]]
-            velocity = cube.velocity_bins[point_indices[1]]
-            range = cube.range_bins[point_indices[2]]
+            azimuth = cube.azimuth_bins[point_indices[0]]
+            zenith = cube.zenith_bins[point_indices[1]]
+            velocity = cube.velocity_bins[point_indices[2]]
+            range = cube.range_bins[point_indices[3]]
             power_indicator = cube.data[tuple(point_indices)]
 
             cloud.add_point(
@@ -441,14 +442,15 @@ class MaxDetector(RadarDetector, Serializable):
         if point_power <= 0.0:
             return RadarPointCloud(cube.range_bins.max())
 
-        angles_of_arrival = cube.angle_bins[point_index[0], :]
-        velocity = cube.velocity_bins[point_index[1]]
-        range = cube.range_bins[point_index[2]]
+        azimuth = cube.azimuth_bins[point_index[0]]
+        zenith = cube.zenith_bins[point_index[1]]
+        velocity = cube.velocity_bins[point_index[2]]
+        range = cube.range_bins[point_index[3]]
 
         cloud = RadarPointCloud(cube.range_bins.max())
         cloud.add_point(
             PointDetection.FromSpherical(
-                angles_of_arrival[0], angles_of_arrival[1], range, velocity, point_power
+                zenith, azimuth, range, velocity, point_power
             )
         )
 
@@ -592,14 +594,15 @@ class CFARDetector(RadarDetector, Serializable):
         window_size_y = 2 * self.num_training_cells[1] + 2 * self.num_guard_cells[1] + 1
 
         # check if data is bigger then the window
-        if (cube.data.shape[1] < window_size_x) or (cube.data.shape[2] < window_size_y):
+        if (cube.data.shape[2] < window_size_x) or (cube.data.shape[3] < window_size_y):
             raise ValueError(
-                "Radar cube 2nd and 3rd dimensions must be bigger then num_training_cells + num_guard_cells + 1"
+                "Radar cube 3rd and 4th dimensions must be bigger then num_training_cells + num_guard_cells + 1"
             )
 
         # prepare convolution kernel
-        kernel = np.ones((1, window_size_x, window_size_y))
+        kernel = np.ones((1, 1, window_size_x, window_size_y))
         kernel[
+            :,
             :,
             self.num_training_cells[0] : -self.num_training_cells[0],
             self.num_training_cells[1] : -self.num_training_cells[1],
@@ -620,9 +623,10 @@ class CFARDetector(RadarDetector, Serializable):
         # Transform the detections to a point cloud
         cloud = RadarPointCloud(cube.range_bins.max())
         for point_indices in detection_point_indices:
-            azimuth, zenith = cube.angle_bins[point_indices[0]]
-            velocity = cube.velocity_bins[point_indices[1]]
-            range = cube.range_bins[point_indices[2]]
+            azimuth = cube.azimuth_bins[point_indices[0]]
+            zenith = cube.zenith_bins[point_indices[1]]
+            velocity = cube.velocity_bins[point_indices[2]]
+            range = cube.range_bins[point_indices[3]]
             power_indicator = cube.data[tuple(point_indices)]
 
             cloud.add_point(

@@ -779,7 +779,7 @@ class Radar(RadarBase[RadarTransmission, RadarReception], Serializable):
             cube_data[angle_idx, ::] = line_estimate[:, selected_range_idxs]
 
         # Create radar cube object
-        cube = RadarCube(
+        cube = RadarCube.FromBeams(
             cube_data,
             angles_of_interest,
             doppler_bins,

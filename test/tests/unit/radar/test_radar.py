@@ -94,7 +94,7 @@ class TestRadarReception(TestCase):
         self.rng = np.random.default_rng(42)
 
         self.signal = Signal.Create(self.rng.normal(size=(2, 1)), 1.0, 0.0)
-        self.cube = RadarCube(self.rng.normal(size=(5, 4, 4)), self.rng.normal(size=(5, 2)), self.rng.normal(size=4), self.rng.normal(size=4))
+        self.cube = RadarCube(self.rng.normal(size=(5, 1, 4, 4)), np.arange(5), np.arange(1), np.arange(4), np.arange(4))
         self.cloud = RadarPointCloud(max_range=1.0)
 
         self.reception = RadarReception(self.signal, self.cube, self.cloud)
@@ -236,7 +236,8 @@ class TestRadar(TestCase):
         self.radar.receive_beamformer = None
 
         reception = self.radar.receive(Signal.Create(np.zeros((1, 5)), self.device.sampling_rate), self.device.state())
-        self.assertEqual(1, len(reception.cube.angle_bins))
+        self.assertEqual(1, len(reception.cube.azimuth_bins))
+        self.assertEqual(1, len(reception.cube.zenith_bins))
 
     def test_receive_beamformer(self) -> None:
         """Receiving with a beamformer should result in a valid radar cube"""
@@ -247,7 +248,8 @@ class TestRadar(TestCase):
         received_signal = np.tile(transmission.signal, (self.device.num_receive_dsp_ports, 1))
         reception = self.radar.receive(received_signal, state)
 
-        self.assertEqual(1, len(reception.cube.angle_bins))
+        self.assertEqual(1, len(reception.cube.azimuth_bins))
+        self.assertEqual(1, len(reception.cube.zenith_bins))
 
     def test_serialization(self) -> None:
         """Test radar serialization"""

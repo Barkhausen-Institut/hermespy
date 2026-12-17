@@ -237,7 +237,7 @@ class MatchedFilterJcas(
         # Create the cube object
         range_bins = lags[min_range_bin:num_propagated_samples] * resolution
         minmal_cube_data = cube_data[:, :, min_range_bin:num_propagated_samples]
-        cube = RadarCube(
+        cube = RadarCube.FromBeams(
             minmal_cube_data, angle_bins, doppler_bins, range_bins, state.carrier_frequency
         )
 

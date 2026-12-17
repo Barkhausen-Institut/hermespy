@@ -265,7 +265,7 @@ class OFDMRadar(DuplexJCASOperator[OFDMWaveform], Serializable):
             cube_data[angle_idx, ::] = line_estimate[min_range_index:]
 
         # Create radar cube object
-        cube = RadarCube(
+        cube = RadarCube.FromBeams(
             cube_data,
             angles_of_interest,
             doppler_bins,
