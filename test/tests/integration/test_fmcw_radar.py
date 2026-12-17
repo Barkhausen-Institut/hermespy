@@ -67,7 +67,7 @@ class FMCWRadarSimulation(TestCase):
         self.radar.receive_beamformer.probe_focus_points = focus_points[:, np.newaxis, :]
         device_state = self.device.state(0.0)
 
-        for angle_index, (azimuth, zenith) in enumerate(focus_points):
+        for azimuth, zenith in focus_points:
             with self.subTest(focus_points=(azimuth, zenith)):
                 # Configure the channel's only target
                 self.virtual_target.trajectory = StaticTrajectory(Transformation.From_Translation(Direction.From_Spherical(azimuth, zenith) * self.target_range))
@@ -77,8 +77,11 @@ class FMCWRadarSimulation(TestCase):
                 propagation = self.channel.propagate(self.device.transmit(device_state), self.device, self.device)
                 reception = self.device.receive(propagation, device_state)
 
-                directive_powers = np.linalg.norm(reception.operator_receptions[0].cube.data, axis=(1, 2))
-                self.assertEqual(angle_index, directive_powers.argmax())
+                cube = reception.operator_receptions[0].cube
+                directive_powers = np.linalg.norm(cube.data, axis=(2, 3))
+                azimuth_index, zenith_index = np.unravel_index(directive_powers.argmax(), directive_powers.shape)
+                self.assertAlmostEqual(azimuth, cube.azimuth_bins[azimuth_index])
+                self.assertAlmostEqual(zenith, cube.zenith_bins[zenith_index])
 
     def test_detection(self) -> None:
         """Test FMCW detection"""
@@ -89,8 +92,8 @@ class FMCWRadarSimulation(TestCase):
         reception = self.device.receive(propagation, device_state).operator_receptions[0]
         expected_velocity_peak = 5
 
-        range_profile = np.sum(reception.cube.data, axis=(0, 1))
-        velocity_profile = np.sum(reception.cube.data, axis=(0, 2))
+        range_profile = np.sum(reception.cube.data, axis=(0, 1, 2))
+        velocity_profile = np.sum(reception.cube.data, axis=(0, 1, 3))
 
         self.assertAlmostEqual(self.target_range / self.waveform.range_resolution(self.device.bandwidth), np.argmax(range_profile), -1)
         self.assertEqual(expected_velocity_peak, np.argmax(velocity_profile))
@@ -107,7 +110,7 @@ class FMCWRadarSimulation(TestCase):
             propagation = self.channel.propagate(self.device.transmit(), self.device, self.device)
             reception = self.device.receive(propagation).operator_receptions[0]
 
-            velocity_bins = np.sum(reception.cube.data, axis=(0, 2))
+            velocity_bins = np.sum(reception.cube.data, axis=(0, 1, 3))
             bin_index = np.argmax(velocity_bins)
 
             self.assertEqual(expected_bin_index, bin_index)

@@ -43,7 +43,7 @@ class TestJCASReception(TestCase):
     def setUp(self) -> None:
         self.signal = Signal.Create(np.zeros((1, 10), dtype=np.complex128), 1.0)
         self.communication_reception = CommunicationReception(self.signal)
-        self.cube = RadarCube(np.zeros((1, 1, 10)))
+        self.cube = RadarCube(np.zeros((1, 1, 1, 10)))
         self.radar_reception = RadarReception(self.signal, self.cube)
         self.reception = JCASReception(self.communication_reception, self.radar_reception)
 

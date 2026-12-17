@@ -160,13 +160,14 @@ class TestThresholdDetector(TestCase):
         carrier_frequency = 72e9
         range_bins = np.arange(101)
         doppler_bins = np.arange(15) - 7
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
 
-        data = np.zeros((3, 15, 101))
-        data[1, 4, :51] = np.arange(51) / 50
-        data[1, 4, 51:] = np.arange(50, 0, -1) / 51
+        data = np.zeros((3, 1, 15, 101))
+        data[1, 0, 4, :51] = np.arange(51) / 50
+        data[1, 0, 4, 51:] = np.arange(50, 0, -1) / 51
 
-        cube = RadarCube(data, angle_bins, doppler_bins, range_bins, carrier_frequency)
+        cube = RadarCube(data, azimuth_bins, zenith_bins, doppler_bins, range_bins, carrier_frequency)
         cloud = self.detector.detect(cube)
 
         self.assertEqual(1, cloud.num_points)
@@ -182,12 +183,13 @@ class TestThresholdDetector(TestCase):
         carrier_frequency = 72e9
         range_bins = np.arange(101)
         doppler_bins = np.arange(15) - 7
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
 
-        data = np.zeros((3, 15, 101))
-        data[1, 2, 3] = 0.5
+        data = np.zeros((3, 1, 15, 101))
+        data[1, 0, 2, 3] = 0.5
 
-        cube = RadarCube(data, angle_bins, doppler_bins, range_bins, carrier_frequency)
+        cube = RadarCube(data, azimuth_bins, zenith_bins, doppler_bins, range_bins, carrier_frequency)
         cloud = self.detector.detect(cube)
 
         self.assertEqual(1, cloud.num_points)
@@ -213,14 +215,15 @@ class TestMaxDetector(TestCase):
         carrier_frequency = 72e9
         range_bins = np.arange(101)
         doppler_bins = np.arange(15) - 7
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
 
-        data = np.zeros((3, 15, 101))
+        data = np.zeros((3, 1, 15, 101))
 
-        data[1, 2, 3] = 0.5
-        data[2, 3, 4] = 0.1
+        data[1, 0, 2, 3] = 0.5
+        data[2, 0, 3, 4] = 0.1
 
-        cube = RadarCube(data, angle_bins, doppler_bins, range_bins, carrier_frequency)
+        cube = RadarCube(data, azimuth_bins, zenith_bins, doppler_bins, range_bins, carrier_frequency)
         cloud = self.detector.detect(cube)
 
         self.assertEqual(1, cloud.num_points)
@@ -228,16 +231,32 @@ class TestMaxDetector(TestCase):
         assert_array_almost_equal(np.array([0.0, 0.0, range_bins[3]]), cloud.points[0].position)
         assert_array_almost_equal(np.array([0, 0, doppler_bins[2] * speed_of_light / carrier_frequency]), cloud.points[0].velocity)
 
+    def test_detect_off_boresight(self) -> None:
+        """Max detector should properly locate points outside of boresight"""
+
+        azimuth_bins = np.array([0.0, 0.3])
+        zenith_bins = np.array([0.0, 0.7, 1.1])
+        data = np.zeros((2, 3, 1, 5))
+        data[1, 2, 0, 4] = 1.0
+
+        cube = RadarCube(data, azimuth_bins, zenith_bins, carrier_frequency=72e9)
+        cloud = self.detector.detect(cube)
+
+        expected_position = 4 * np.array([np.cos(0.3) * np.sin(1.1), np.sin(0.3) * np.sin(1.1), np.cos(1.1)])
+        self.assertEqual(1, cloud.num_points)
+        assert_array_almost_equal(expected_position, cloud.points[0].position)
+
     def test_empty_detect(self) -> None:
         """Max detector should return an empty point cloud if no points are detected"""
 
         range_bins = np.arange(101)
         velocity_bins = np.arange(15) - 7
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
 
-        data = np.zeros((3, 15, 101))
+        data = np.zeros((3, 1, 15, 101))
 
-        cube = RadarCube(data, angle_bins, velocity_bins, range_bins)
+        cube = RadarCube(data, azimuth_bins, zenith_bins, velocity_bins, range_bins)
         cloud = self.detector.detect(cube)
 
         self.assertEqual(0, cloud.num_points)
@@ -329,11 +348,12 @@ class TestCFARDetector(TestCase):
 
         num_velocity_bins = self.num_guard_cells[0] + self.num_training_cells[0] - 1
         num_range_bins = self.num_guard_cells[1] + self.num_training_cells[1] - 1
-        data = np.zeros((3, num_velocity_bins, num_range_bins))
+        data = np.zeros((3, 1, num_velocity_bins, num_range_bins))
         range_bins = np.arange(num_range_bins)
         velocity_bins = np.arange(num_velocity_bins) - num_velocity_bins // 2
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
-        cube = RadarCube(data, angle_bins, velocity_bins, range_bins, carrier_frequency=72e9)
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
+        cube = RadarCube(data, azimuth_bins, zenith_bins, velocity_bins, range_bins, carrier_frequency=72e9)
         with self.assertRaises(ValueError):
             self.detector.detect(cube)
 
@@ -345,32 +365,33 @@ class TestCFARDetector(TestCase):
         num_velocity_bins = 100
         range_bins = np.arange(num_range_bins)
         velocity_bins = np.arange(num_velocity_bins) - num_velocity_bins // 2
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
 
         # generate data
-        data = np.zeros((3, num_velocity_bins, num_range_bins))
+        data = np.zeros((3, 1, num_velocity_bins, num_range_bins))
         # generate 10 random points
         np.random.seed(42)
         points = np.random.randint(0, num_velocity_bins * num_range_bins, 10)
         for p in points:
-            data[1, p // num_range_bins, p % num_range_bins] = 1
+            data[1, 0, p // num_range_bins, p % num_range_bins] = 1
         # blur the points with a gaussian filter
-        data[1] = gaussian_filter(data[1], 1.1)
+        data[1, 0] = gaussian_filter(data[1, 0], 1.1)
         # add white noise
-        data[1] += np.random.random(data[1].shape) / 80.0
-        data[1] = np.clip(data[1], 0, 1)
+        data[1, 0] += np.random.random(data[1, 0].shape) / 80.0
+        data[1, 0] = np.clip(data[1, 0], 0, 1)
 
-        cube = RadarCube(data, angle_bins, velocity_bins, range_bins, carrier_frequency=72e9)
+        cube = RadarCube(data, azimuth_bins, zenith_bins, velocity_bins, range_bins, carrier_frequency=72e9)
         cloud = self.detector.detect(cube)
 
         # all the generated points must be detected
-        azimuth, zenith = cube.angle_bins[1]
+        azimuth, zenith = cube.azimuth_bins[1], cube.zenith_bins[0]
         for p in points:
             px = p // num_range_bins
             py = p % num_range_bins
             velocity = cube.velocity_bins[px]
             range = cube.range_bins[py]
-            power_indicator = cube.data[1, px, py]
+            power_indicator = cube.data[1, 0, px, py]
             point_detection_expected = PointDetection.FromSpherical(zenith, azimuth, range, velocity, power_indicator)
             assert point_detection_expected in cloud.points
 
@@ -379,11 +400,12 @@ class TestCFARDetector(TestCase):
 
         range_bins = np.arange(101)
         velocity_bins = np.arange(15) - 7
-        angle_bins = np.array([[-1, 0.0], [0.0, 0.0], [1, 0.0]])
+        azimuth_bins = np.array([-1.0, 0.0, 1.0])
+        zenith_bins = np.array([0.0])
 
-        data = np.zeros((3, 15, 101))
+        data = np.zeros((3, 1, 15, 101))
 
-        cube = RadarCube(data, angle_bins, velocity_bins, range_bins, carrier_frequency=72e9)
+        cube = RadarCube(data, azimuth_bins, zenith_bins, velocity_bins, range_bins, carrier_frequency=72e9)
         cloud = self.detector.detect(cube)
 
         self.assertEqual(0, cloud.num_points)
